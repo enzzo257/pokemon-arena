@@ -1,4 +1,21 @@
 import ipaddress
+import os
+import sys
+import time
+
+if os.name == "nt":
+    os.system("")
+
+CORES = {
+    "FOGO": "\033[91m",
+    "PLANTA": "\033[92m",
+    "AGUA": "\033[94m",
+    "NORMAL": "\033[97m",
+}
+RESET = "\033[0m"
+ATRASO = 0.6
+
+
 def ler_inteiro(prompt: str, minimo: int, maximo: int) -> int:
     """Solicita um número inteiro dentro do intervalo permitido."""
 
@@ -46,48 +63,54 @@ def pedir_endereco() -> tuple[str, int, str]:
     return ip, porta, treinador
 
 
+def _cor(texto, tipo):
+    if not sys.stdout.isatty():
+        return texto
+    return f"{CORES.get(tipo, '')}{texto}{RESET}"
+
+
+def _celula(golpe, largura_nome):
+    return (
+        f"{golpe.get('nome', '?'):<{largura_nome}} "
+        f"{golpe.get('dano', '?'):>2} dano "
+        f"{golpe.get('precisao', '?'):>3}%"
+    )
+
+
 def mostrar_catalogo(pokemons: list[dict]) -> None:
-    """Mostra o catálogo de Pokémon disponíveis."""
-
-    print("\n========== CATÁLOGO DE POKÉMON ==========")
-
     if not pokemons:
         print("Nenhum Pokémon disponível.")
         return
 
-    # Cabeçalho da tabela
-    print(f"{'ID':<4} {'NOME':<16} {'TIPO':<10} {'HP MÁX.':<8}")
-    print("-" * 45)
+    largura_nome = max(
+        (len(g.get("nome", "")) for p in pokemons for g in p.get("golpes", [])),
+        default=10,
+    )
+    largura = 2 * (largura_nome + 13) + 3
 
-    # Percorre todos os Pokémon
+    print("\n" + "═" * (largura + 2))
+    print("CATÁLOGO DE POKÉMON".center(largura + 2))
+    print("═" * (largura + 2))
+    print("Cada golpe mostra o dano e a chance de acerto (precisão).\n")
+
     for pokemon in pokemons:
-        id_pokemon = pokemon.get("id", "?")
-        nome = pokemon.get("nome", "Sem nome")
-        tipo = pokemon.get("tipo", "Desconhecido")
-        hp_max = pokemon.get("hp_max", "?")
+        tipo = pokemon.get("tipo", "?")
+        titulo = f" {pokemon.get('id', '?'):>2} · {pokemon.get('nome', '?')} "
+        info = f" {tipo} · HP {pokemon.get('hp_max', '?')} "
+        meio = max(largura + 2 - len(titulo) - len(info), 1)
 
-        print(f"{id_pokemon:<4} {nome:<16} {tipo:<10} {hp_max:<8}")
-
-        # Mostra os golpes do Pokémon
-        print("  Golpes:")
+        print(_cor("┌" + titulo + "─" * meio + info + "┐", tipo))
 
         golpes = pokemon.get("golpes", [])
+        for i in range(0, len(golpes), 2):
+            texto = "   ".join(_celula(g, largura_nome) for g in golpes[i:i + 2])
+            print(_cor("│", tipo) + " " + texto.ljust(largura) + " " + _cor("│", tipo))
 
-        if golpes:
-            for indice, golpe in enumerate(golpes, start=1):
-                print(
-                    f"    {indice}. {golpe.get('nome', 'Sem nome')} "
-                    f"| Dano: {golpe.get('dano', '?')} "
-                    f"| Precisão: {golpe.get('precisao', '?')}%"
-                )
-        else:
-            print("    Nenhum golpe cadastrado.")
+        print(_cor("└" + "─" * (largura + 2) + "┘", tipo))
 
-        print()
-
-    print("-" * 45)
-
-
+    print()
+    
+    
 def pedir_equipe(pokemons: list[dict]) -> list[int]:
     """Solicita três Pokémon diferentes para formar a equipe."""
 
@@ -345,89 +368,113 @@ def pedir_troca(estado: dict) -> int:
     return indice_escolhido
 
 
-def mostrar_eventos(eventos: list[dict]) -> None:
-    """Mostra os acontecimentos de um turno da batalha."""
+def _animado():
+    return ATRASO > 0 and sys.stdout.isatty()
 
-    print("\n========== EVENTOS DA BATALHA ==========")
 
-    if not eventos:
-        print("Nenhum evento registrado.")
+def _pausa(segundos):
+    if _animado():
+        time.sleep(segundos * ATRASO)
+
+
+def _digitar(texto, velocidade=0.025):
+    if not _animado():
+        print(texto)
         return
 
-    # Percorre todos os eventos recebidos do servidor
-    for evento in eventos:
+    for letra in texto:
+        print(letra, end="", flush=True)
+        time.sleep(velocidade * ATRASO)
+    print()
 
+
+def _reticencias():
+    if not _animado():
+        print("...")
+        return
+
+    for _ in range(3):
+        print(".", end="", flush=True)
+        time.sleep(0.35 * ATRASO)
+    print()
+
+
+def _quem(lado, pokemon):
+    if lado == "JOGADOR":
+        return f"Seu {pokemon}"
+    return f"{pokemon} inimigo"
+
+
+def mostrar_eventos(eventos: list[dict]) -> None:
+    print("\n" + "─" * 50)
+
+    if not eventos:
+        print("Nada aconteceu neste turno.")
+        return
+
+    for evento in eventos:
         if not isinstance(evento, dict):
-            print("Evento inválido recebido.")
             continue
 
         tipo_evento = evento.get("evento", "DESCONHECIDO")
-        lado = evento.get("lado", "Desconhecido")
+        lado = evento.get("lado", "")
 
-        # Evento de ataque bem-sucedido
-        if tipo_evento == "ATAQUE":
-            pokemon = evento.get("pokemon", "Desconhecido")
-            golpe = evento.get("golpe", "Desconhecido")
-            dano = evento.get("dano", 0)
-            alvo = evento.get("alvo", "Desconhecido")
-            hp = evento.get("alvo_hp", "?")
-            multiplicador = evento.get("multiplicador", 1.0)
+        if tipo_evento in ("ATAQUE", "ERROU"):
+            quem = _quem(lado, evento.get("pokemon", "?"))
+            golpe = evento.get("golpe", "?")
 
-            print(
-                f"{lado}: {pokemon} usou {golpe} contra {alvo}!"
-            )
-            print(
-                f"Dano causado: {dano} | "
-                f"Multiplicador: {multiplicador} | HP restante do alvo: {hp}"
-            )
+            _digitar(f"{quem} usou {golpe}!")
+            _reticencias()
+            _pausa(0.5)
 
-        # Evento de ataque errado
-        elif tipo_evento == "ERROU":
-            pokemon = evento.get("pokemon", "Desconhecido")
-            golpe = evento.get("golpe", "Desconhecido")
-
-            print(f"{lado}: {pokemon} usou {golpe}, mas errou o ataque!")
-
-        # Evento de troca de Pokémon
-        elif tipo_evento == "TROCA":
-            de = evento.get("de", "Desconhecido")
-            para = evento.get("para", "Desconhecido")
-            forcada = evento.get("forcada", False)
-
-            if forcada:
-                print(
-                    f"{lado}: {de} foi substituído à força por {para}!"
-                )
+            if tipo_evento == "ERROU":
+                _digitar("Mas errou o ataque!")
             else:
-                print(f"{lado}: trocou {de} por {para}!")
+                multiplicador = evento.get("multiplicador", 1.0)
+                if multiplicador > 1:
+                    _digitar("É super efetivo!")
+                elif multiplicador < 1:
+                    _digitar("Não foi muito efetivo...")
 
-        # Evento de utilização de poção
+                alvo = _quem("CPU" if lado == "JOGADOR" else "JOGADOR", evento.get("alvo", "?"))
+                _digitar(
+                    f"{alvo} sofreu {evento.get('dano', 0)} de dano "
+                    f"(HP restante: {evento.get('alvo_hp', '?')})"
+                )
+
+            _pausa(1.0)
+
+        elif tipo_evento == "TROCA":
+            de = evento.get("de", "?")
+            para = evento.get("para", "?")
+            if evento.get("forcada"):
+                _digitar(f"Você enviou {para} para o lugar de {de}!")
+            else:
+                _digitar(f"Você recolheu {de} e enviou {para}!")
+            _pausa(1.0)
+
         elif tipo_evento == "POCAO":
-            pokemon = evento.get("pokemon", "Desconhecido")
-            cura = evento.get("cura", 0)
-            hp = evento.get("hp", "?")
-
-            print(
-                f"{lado}: usou uma poção em {pokemon}!"
+            _digitar(f"Você usou uma poção em {evento.get('pokemon', '?')}...")
+            _pausa(0.5)
+            _digitar(
+                f"Recuperou {evento.get('cura', 0)} de HP "
+                f"(HP atual: {evento.get('hp', '?')})"
             )
-            print(f"HP recuperado: {cura} | HP atual: {hp}")
+            _pausa(1.0)
 
-        # Evento de nocaute
         elif tipo_evento == "NOCAUTE":
-            pokemon = evento.get("pokemon", "Desconhecido")
+            _pausa(0.4)
+            _digitar(f"{_quem(lado, evento.get('pokemon', '?'))} foi derrotado!")
+            _pausa(1.2)
 
-            print(f"{lado}: {pokemon} foi derrotado!")
-
-        # Troca automática da CPU
         elif tipo_evento == "TROCA_AUTOMATICA":
-            para = evento.get("para", "Desconhecido")
-
-            print(f"{lado}: entrou automaticamente {para}!")
+            _digitar(f"A CPU enviou {evento.get('para', '?')}!")
+            _pausa(1.0)
 
         else:
             print(f"Evento desconhecido: {tipo_evento}")
 
-    print("=" * 42)
+    print("─" * 50)
 
 
 def mostrar_fim(msg: dict) -> None:
