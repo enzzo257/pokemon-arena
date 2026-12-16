@@ -258,13 +258,11 @@ def pedir_acao(estado: dict) -> dict:
 
         # Troca
         elif opcao == 5:
-            indice = pedir_troca(estado)
+            if not any(i != ativo_idx and p.get("vivo") is True for i, p in enumerate(pokemons)):
+                print("Você não tem outro Pokémon vivo para trocar!")
+                continue
 
-            return {
-                "tipo": "ACAO",
-                "acao": "TROCAR",
-                "indice": indice
-            }
+            indice = pedir_troca(estado)
 
         # Poção
         elif opcao == 6:
