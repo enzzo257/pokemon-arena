@@ -1,6 +1,6 @@
-
 import socket
 
+from client import ui
 from common.protocol import (
     Conexao,
     ProtocoloError,
@@ -8,338 +8,122 @@ from common.protocol import (
     CATALOGO,
     EQUIPE,
     INICIO_BATALHA,
-    ACAO,
     SOLICITAR_TROCA,
     RESULTADO_TURNO,
     ERRO,
     FIM,
-    ATACAR,
+    ACAO,
     TROCAR,
-    POCAO,
 )
 
 
 class ClienteBatalha:
-    """Cliente responsável por participar de uma batalha Pokémon."""
-
     def __init__(self):
         self.conexao = None
-        self.treinador = ""
 
     def conectar(self, ip, porta):
-        """Conecta o cliente ao servidor."""
-        sock = socket.create_connection((ip, porta))
+        sock = socket.create_connection((ip, porta), timeout=10)
+        sock.settimeout(None)
         self.conexao = Conexao(sock)
         print("Conectado ao servidor!")
 
     def receber(self):
-        """Recebe uma mensagem do servidor."""
         mensagem = self.conexao.receber()
-
         if mensagem is None:
             raise ConnectionError("O servidor encerrou a conexão.")
-
         return mensagem
 
-    def mostrar_catalogo(self, pokemons):
-        """Mostra os Pokémon disponíveis."""
-        print("\n========== POKEDEX ==========")
-
-        for pokemon in pokemons:
-            print(
-                f"ID: {pokemon['id']} | "
-                f"{pokemon['nome']} | "
-                f"Tipo: {pokemon['tipo']} | "
-                f"HP: {pokemon['hp_max']}"
-            )
-
-            for i, golpe in enumerate(pokemon["golpes"], start=1):
-                print(
-                    f"   {i}. {golpe['nome']} "
-                    f"- Dano: {golpe['dano']} "
-                    f"- Precisão: {golpe['precisao']}"
-                )
-
-        print("=============================\n")
-
-    def pedir_equipe(self, pokemons):
-        """Solicita três Pokémon diferentes ao jogador."""
-        ids_disponiveis = [p["id"] for p in pokemons]
-
+    def escolher_equipe(self, pokemons):
         while True:
-            print("Escolha 3 Pokémon pelo ID.")
-            ids = []
+            ids = ui.pedir_equipe(pokemons)
+            if not ids:
+                raise RuntimeError("Não foi possível montar a equipe.")
 
-            for numero in range(1, 4):
-                while True:
-                    try:
-                        pokemon_id = int(
-                            input(f"ID do Pokémon {numero}: ")
-                        )
-
-                        if pokemon_id not in ids_disponiveis:
-                            print("ID inexistente. Tente novamente.")
-                            continue
-
-                        if pokemon_id in ids:
-                            print("Você já escolheu esse Pokémon.")
-                            continue
-
-                        ids.append(pokemon_id)
-                        break
-
-                    except ValueError:
-                        print("Digite um número válido.")
-
-            self.conexao.enviar({
-                "tipo": EQUIPE,
-                "ids": ids
-            })
-
+            self.conexao.enviar({"tipo": EQUIPE, "ids": ids})
             resposta = self.receber()
 
             if resposta["tipo"] == ERRO:
-                print("Erro:", resposta.get("mensagem", "Equipe inválida."))
+                print("Equipe recusada:", resposta.get("mensagem"))
                 continue
 
             if resposta["tipo"] == INICIO_BATALHA:
                 return resposta
 
-            raise RuntimeError(
-                f"Mensagem inesperada: {resposta['tipo']}"
-            )
+            raise RuntimeError(f"Mensagem inesperada: {resposta['tipo']}")
 
-    def mostrar_estado(self, estado):
-        """Mostra a situação atual da batalha."""
-        print("\n========== BATALHA ==========")
-        print("Turno:", estado.get("turno", 0))
-
-        for lado in ("jogador", "cpu"):
-            equipe = estado[lado]
-            print(f"\n{lado.upper()} - {equipe['treinador']}")
-            print("Pokémon vivos:", equipe["vivos"])
-
-            for indice, pokemon in enumerate(equipe["pokemons"]):
-                marcador = " <-- ATIVO" if indice == equipe["ativo"] else ""
-
-                print(
-                    f"{pokemon['nome']} | "
-                    f"HP: {pokemon['hp']}/{pokemon['hp_max']}"
-                    f"{marcador}"
-                )
-
-        print("=============================\n")
-
-    def pedir_acao(self, estado):
-        """Solicita e valida uma ação do jogador."""
-        jogador = estado["jogador"]
-        pokemons = jogador["pokemons"]
-        ativo = pokemons[jogador["ativo"]]
+    def batalhar(self, estado):
+        troca_pendente = False
 
         while True:
-            print("1 a 4 - Atacar")
-            print("5 - Trocar Pokémon")
-            print("6 - Usar poção")
+            ui.mostrar_estado(estado)
+            self.conexao.enviar(ui.pedir_acao(estado))
 
-            opcao = input("Escolha sua ação: ").strip()
+            while True:
+                resposta = self.receber()
+                tipo = resposta["tipo"]
 
-            if opcao in ("1", "2", "3", "4"):
-                golpe = int(opcao)
+                if tipo == ERRO:
+                    print("Erro:", resposta.get("mensagem"))
+                    if troca_pendente:
+                        self.enviar_troca(estado)
+                        continue
+                    break
 
-                print(
-                    "Golpe escolhido:",
-                    ativo["golpes"][golpe - 1]["nome"]
-                )
+                if tipo == RESULTADO_TURNO:
+                    ui.mostrar_eventos(resposta["eventos"])
+                    estado = resposta["estado"]
+                    jogador = estado["jogador"]
+                    ativo_vivo = jogador["pokemons"][jogador["ativo"]]["vivo"]
 
-                return {
-                    "tipo": ACAO,
-                    "acao": ATACAR,
-                    "golpe": golpe
-                }
-
-            if opcao == "5":
-                for i, pokemon in enumerate(pokemons):
-                    print(
-                        f"{i + 1} - {pokemon['nome']} "
-                        f"(HP: {pokemon['hp']})"
-                    )
-
-                try:
-                    indice = int(input("Escolha o Pokémon: ")) - 1
-
-                    if indice < 0 or indice >= len(pokemons):
-                        print("Índice inválido.")
+                    if estado["cpu"]["vivos"] == 0 or jogador["vivos"] == 0 or not ativo_vivo:
                         continue
 
-                    if indice == jogador["ativo"]:
-                        print("Esse Pokémon já está ativo.")
-                        continue
+                    troca_pendente = False
+                    break
 
-                    if not pokemons[indice]["vivo"]:
-                        print("Esse Pokémon está derrotado.")
-                        continue
-
-                    return {
-                        "tipo": ACAO,
-                        "acao": TROCAR,
-                        "indice": indice
-                    }
-
-                except ValueError:
-                    print("Digite um número válido.")
-
-            elif opcao == "6":
-                if jogador["pocoes"] <= 0:
-                    print("Você não possui poções.")
+                if tipo == SOLICITAR_TROCA:
+                    estado = resposta["estado"]
+                    troca_pendente = True
+                    self.enviar_troca(estado)
                     continue
 
-                if ativo["hp"] >= ativo["hp_max"]:
-                    print("O Pokémon já está com HP cheio.")
-                    continue
+                if tipo == FIM:
+                    ui.mostrar_fim(resposta)
+                    return
 
-                return {
-                    "tipo": ACAO,
-                    "acao": POCAO
-                }
+                raise RuntimeError(f"Mensagem inesperada: {tipo}")
 
-            else:
-                print("Opção inválida.")
+    def enviar_troca(self, estado):
+        indice = ui.pedir_troca(estado)
+        self.conexao.enviar({"tipo": ACAO, "acao": TROCAR, "indice": indice})
 
-    def pedir_troca(self, estado):
-        """Solicita uma troca obrigatória após um nocaute."""
-        jogador = estado["jogador"]
-        pokemons = jogador["pokemons"]
-
-        print("\nSeu Pokémon foi derrotado! Escolha outro:")
-
-        while True:
-            for i, pokemon in enumerate(pokemons):
-                if pokemon["vivo"] and i != jogador["ativo"]:
-                    print(f"{i + 1} - {pokemon['nome']}")
-
-            try:
-                indice = int(input("Escolha o Pokémon: ")) - 1
-
-                if indice < 0 or indice >= len(pokemons):
-                    print("Índice inválido.")
-                    continue
-
-                if indice == jogador["ativo"]:
-                    print("Escolha outro Pokémon.")
-                    continue
-
-                if not pokemons[indice]["vivo"]:
-                    print("Esse Pokémon está derrotado.")
-                    continue
-
-                return indice
-
-            except ValueError:
-                print("Digite um número válido.")
-
-    def mostrar_eventos(self, eventos):
-        """Mostra os acontecimentos do turno."""
-        for evento in eventos:
-            print("\nEvento:", evento["evento"])
-
-            for chave, valor in evento.items():
-                if chave != "evento":
-                    print(f"{chave}: {valor}")
-
-    def executar(self):
-        """Executa o fluxo completo da partida."""
-        self.treinador = input("Nome do treinador: ").strip()
-
-        if not self.treinador:
-            self.treinador = "Jogador"
-
-        self.conexao.enviar({
-            "tipo": ENTRAR,
-            "treinador": self.treinador
-        })
+    def executar(self, treinador):
+        self.conexao.enviar({"tipo": ENTRAR, "treinador": treinador})
 
         resposta = self.receber()
-
         if resposta["tipo"] != CATALOGO:
             raise RuntimeError("O servidor não enviou o catálogo.")
 
         pokemons = resposta["pokemons"]
-        self.mostrar_catalogo(pokemons)
+        ui.mostrar_catalogo(pokemons)
 
-        inicio = self.pedir_equipe(pokemons)
-        estado = inicio["estado"]
-
+        inicio = self.escolher_equipe(pokemons)
         print("\nSua equipe foi aceita!")
-        print("Equipe da CPU:", inicio["equipe_cpu"])
+        print("Equipe da CPU:", ", ".join(inicio["equipe_cpu"]))
 
-        while True:
-            self.mostrar_estado(estado)
-
-            acao = self.pedir_acao(estado)
-            self.conexao.enviar(acao)
-
-            resposta = self.receber()
-
-            # Ação inválida: o jogador pode tentar novamente.
-            while resposta["tipo"] == ERRO:
-                print("Erro:", resposta.get("mensagem"))
-                acao = self.pedir_acao(estado)
-                self.conexao.enviar(acao)
-                resposta = self.receber()
-
-            # Troca obrigatória após um nocaute.
-                        # Troca obrigatória após um nocaute.
-            if resposta["tipo"] == SOLICITAR_TROCA:
-                estado = resposta["estado"]
-
-                indice = self.pedir_troca(estado)
-
-                while True:
-                    self.conexao.enviar({
-                        "tipo": ACAO,
-                        "acao": TROCAR,
-                        "indice": indice
-                    })
-
-                    resposta = self.receber()
-
-                    if resposta["tipo"] != ERRO:
-                        break
-
-                    print("Erro:", resposta.get("mensagem"))
-                    indice = self.pedir_troca(estado)
-
-                if resposta["tipo"] not in (RESULTADO_TURNO, FIM):
-                    raise RuntimeError(
-                        f"Mensagem inesperada após troca: {resposta['tipo']}"
-                    )
-
-                if resposta["tipo"] == FIM:
-                    print("\n", resposta["resultado"])
-                    print("Total de turnos:", resposta["turnos"])
-                    self.mostrar_estado(resposta["estado"])
-                    break
-
-                raise RuntimeError("Era esperada a mensagem FIM.")
+        self.batalhar(inicio["estado"])
 
     def main(self):
-        """Inicia o programa cliente."""
         try:
-            ip = input("IP do servidor (127.0.0.1): ").strip()
-            if not ip:
-                ip = "127.0.0.1"
-
-            porta = int(input("Porta do servidor (5000): ") or "5000")
-
+            ip, porta, treinador = ui.pedir_endereco()
             self.conectar(ip, porta)
-            self.executar()
-
+            self.executar(treinador)
         except (OSError, ConnectionError, ProtocoloError) as erro:
             print("\nErro de conexão:", erro)
-
         except (ValueError, RuntimeError) as erro:
             print("\nErro:", erro)
-
+        except (KeyboardInterrupt, EOFError):
+            print("\nJogo encerrado.")
         finally:
             if self.conexao is not None:
                 self.conexao.fechar()
