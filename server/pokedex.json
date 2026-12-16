@@ -1,1 +1,125 @@
-Parte da pessoa 4
+
+{
+  "pokemons": [
+    {
+      "id": 1,
+      "nome": "Charmander",
+      "tipo": "FOGO",
+      "hp_max": 100,
+      "golpes": [
+        {"nome": "Brasa", "dano": 25, "precisao": 100},
+        {"nome": "Garra Metal", "dano": 30, "precisao": 90},
+        {"nome": "Arranhao", "dano": 15, "precisao": 100},
+        {"nome": "Lanca-Chamas", "dano": 45, "precisao": 70}
+      ]
+    },
+    {
+      "id": 2,
+      "nome": "Vulpix",
+      "tipo": "FOGO",
+      "hp_max": 95,
+      "golpes": [
+        {"nome": "Fagulha", "dano": 20, "precisao": 100},
+        {"nome": "Mordida", "dano": 30, "precisao": 90},
+        {"nome": "Giro de Fogo", "dano": 35, "precisao": 85},
+        {"nome": "Explosao de Fogo", "dano": 50, "precisao": 60}
+      ]
+    },
+    {
+      "id": 3,
+      "nome": "Growlithe",
+      "tipo": "FOGO",
+      "hp_max": 110,
+      "golpes": [
+        {"nome": "Presas de Fogo", "dano": 30, "precisao": 95},
+        {"nome": "Investida", "dano": 20, "precisao": 100},
+        {"nome": "Roda de Fogo", "dano": 40, "precisao": 80},
+        {"nome": "Chama Forte", "dano": 50, "precisao": 65}
+      ]
+    },
+    {
+      "id": 4,
+      "nome": "Bulbasaur",
+      "tipo": "PLANTA",
+      "hp_max": 100,
+      "golpes": [
+        {"nome": "Chicote de Vinha", "dano": 25, "precisao": 100},
+        {"nome": "Folha Navalha", "dano": 35, "precisao": 90},
+        {"nome": "Investida", "dano": 20, "precisao": 100},
+        {"nome": "Raio Solar", "dano": 50, "precisao": 60}
+      ]
+    },
+    {
+      "id": 5,
+      "nome": "Oddish",
+      "tipo": "PLANTA",
+      "hp_max": 90,
+      "golpes": [
+        {"nome": "Absorver", "dano": 20, "precisao": 100},
+        {"nome": "Folha Navalha", "dano": 30, "precisao": 95},
+        {"nome": "Poeira Toxica", "dano": 35, "precisao": 85},
+        {"nome": "Raio Solar", "dano": 45, "precisao": 70}
+      ]
+    },
+    {
+      "id": 6,
+      "nome": "Bellsprout",
+      "tipo": "PLANTA",
+      "hp_max": 105,
+      "golpes": [
+        {"nome": "Chicote de Vinha", "dano": 25, "precisao": 100},
+        {"nome": "Folha Navalha", "dano": 35, "precisao": 90},
+        {"nome": "Investida", "dano": 20, "precisao": 100},
+        {"nome": "Raio Solar", "dano": 50, "precisao": 65}
+      ]
+    },
+    {
+      "id": 7,
+      "nome": "Squirtle",
+      "tipo": "AGUA",
+      "hp_max": 100,
+      "golpes": [
+        {"nome": "Jato de Agua", "dano": 25, "precisao": 100},
+        {"nome": "Bolha", "dano": 20, "precisao": 100},
+        {"nome": "Hidro Bomba", "dano": 50, "precisao": 65},
+        {"nome": "Investida", "dano": 15, "precisao": 100}
+      ]
+    },
+    {
+      "id": 8,
+      "nome": "Psyduck",
+      "tipo": "AGUA",
+      "hp_max": 95,
+      "golpes": [
+        {"nome": "Jato de Agua", "dano": 25, "precisao": 100},
+        {"nome": "Bolha", "dano": 20, "precisao": 100},
+        {"nome": "Cauda Aquatica", "dano": 40, "precisao": 85},
+        {"nome": "Hidro Bomba", "dano": 50, "precisao": 60}
+      ]
+    },
+    {
+      "id": 9,
+      "nome": "Poliwag",
+      "tipo": "AGUA",
+      "hp_max": 85,
+      "golpes": [
+        {"nome": "Jato de Agua", "dano": 25, "precisao": 100},
+        {"nome": "Bolha", "dano": 20, "precisao": 100},
+        {"nome": "Cauda Aquatica", "dano": 35, "precisao": 90},
+        {"nome": "Hidro Bomba", "dano": 45, "precisao": 70}
+      ]
+    },
+    {
+      "id": 10,
+      "nome": "Pidgey",
+      "tipo": "NORMAL",
+      "hp_max": 90,
+      "golpes": [
+        {"nome": "Ataque Rapido", "dano": 20, "precisao": 100},
+        {"nome": "Asa de Aco", "dano": 30, "precisao": 90},
+        {"nome": "Investida", "dano": 25, "precisao": 100},
+        {"nome": "Furacao", "dano": 45, "precisao": 70}
+      ]
+    }
+  ]
+}
