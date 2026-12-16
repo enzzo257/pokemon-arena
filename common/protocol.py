@@ -20,10 +20,10 @@ POCAO = "POCAO"
 JOGADOR = "JOGADOR"
 CPU = "CPU"
 
-class protocoloError(Exception):
+class ProtocoloError(Exception):
     pass
 
-class conexao:
+class Conexao:
     def __init__(self,sock):
         self.sock = sock
         self.arquivo = sock.makefile("r", encoding = "utf-8")
@@ -35,7 +35,7 @@ class conexao:
             self.sock.sendall(mensagem.encode("utf-8"))
 
         except (TypeError, ValueError, OSError) as erro:
-            raise protocoloError("Não foi possível enviar a mensagem.") from erro
+            raise ProtocoloError("Não foi possível enviar a mensagem.") from erro
 
     def receber(self) -> dict | None:
 
@@ -48,11 +48,11 @@ class conexao:
             mensagem = json.loads(linha)
 
             if not isinstance(mensagem, dict):
-                raise protocoloError("A mensagem recebida não é um objeto JSON.")
+                raise ProtocoloError("A mensagem recebida não é um objeto JSON.")
             return mensagem
 
         except (json.JSONDecodeError, UnicodeDecodeError) as erro:
-             raise protocoloError("A mensagem recebida contém JSON inválido.") from erro
+             raise ProtocoloError("A mensagem recebida contém JSON inválido.") from erro
 
     def fechar(self) -> None:
         """Fecha o arquivo de leitura e o socket."""
@@ -61,12 +61,11 @@ class conexao:
         finally:
             self.sock.close()
 
-    def erro(codigo: str, mensagem: str) -> dict:
-        return {
-            "tipo": ERRO,
-            "codigo": codigo,
-            "mensagem": mensagem
+    
+def erro(codigo: str, mensagem: str) -> dict:
+    return {
+        "tipo": ERRO,
+        "codigo": codigo,
+        "mensagem": mensagem
     }
-
-
-
+    
