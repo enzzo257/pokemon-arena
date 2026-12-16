@@ -1,0 +1,13 @@
+[
+  {
+    "data": "2026-12-16 12:05:19",
+    "vencedor": "CPU",
+    "treinador": "Gustavo",
+    "equipe": [
+      "Bulbasaur",
+      "Charmander",
+      "Poliwag"
+    ],
+    "turnos": 12
+  }
+]
